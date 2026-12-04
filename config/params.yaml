@@ -1,0 +1,326 @@
+# visual_pose_estimator -- all parameters, one section per node.
+#
+# `/**` holds values shared by the launch files and several nodes. Every other
+# section is keyed by the node name. The values are the ones the thesis
+# experiments ran with.
+#
+# To change something for your setup or an experiment, copy this file and pass
+# the copy to the launch files with params_file:=<copy>.
+#
+# Frames used below: "optical" = camera optical frame (x right, y down,
+# z forward), see docs/NODES.md "Frames and naming". Units: metres, radians,
+# seconds unless noted.
+
+/**:
+  ros__parameters:
+    # --- Robots ---
+    chaser_namespace: "crackle"   # PX4 namespace of the camera robot (this package runs here)
+    target_namespace: "pop"       # PX4 namespace of the tumbling target
+
+    # --- Start/stop (/tracking/enable, see utils/tracking_enable.py) ---
+    autostart: true               # tracking nodes start enabled; the mission sets false
+
+    # --- Mission / sim (only used by mission_launch.py / station_launch.py) ---
+    control_omega: 0.3                     # target spin rate commanded in the mission [rad/s]
+    control_object_loc: [1.5, 0.0, 0.0]    # target spawn position in sim [m]
+    control_chaser_pose: [0.5, 0.0, 0.0, 0.0, 0.0, 0.0]   # chaser spawn in sim [x y z roll pitch yaw]
+                                           # above view: [1.25, 0.0, 1.5, 0.0, 1.57, 0.0]
+    mpc_build_stagger_sec: 5.0             # start the 2nd mpc_spacecraft this much later (shared build dir)
+    sim_target_model: gz_atmos             # sim target: gz_atmos (spun by its MPC, mission:=true; like hardware)
+                                           # | gz_rotating_cube (spun by a joint at the rate in its model.sdf:
+                                           #   exact and constant from the start, for benchmarks)
+
+    # --- Bag recording (bag_record:=true) ---
+    bag_base_path: "~/bags"
+    bag_topics:                   # replace crackle / pop if your robots are named differently
+      - /tf
+      - /tf_static
+      - /crackle/fmu/out/vehicle_odometry
+      - /pop/fmu/out/vehicle_odometry
+      - /pop/odom_enu
+      - /pcd_regis_states
+      - /pcd_regis_phase_ready
+      - /tracking/enable
+      - /features
+      - /features/tracks_2d
+      - /camera/camera_info
+      - /estimation/target_pose_rel
+      - /estimation/target_position_abs
+      - /estimation/range_bearing
+      - /estimation/omega
+      - /estimation/omega_ready_avg
+      - /estimation/target_pose_abs
+      - /estimation/ready
+      - /estimation/compute_time
+      - /estimation/omega_rodrigues
+      - /estimation/ekf/omega
+      - /estimation/ekf/omega_ready_avg
+      - /estimation/ekf/target_pose_abs
+
+# ── Front end ────────────────────────────────────────────────
+# Common names in the front ends:
+#   regis_bbox_min / max      crop box in the optical frame [m]; must contain the whole
+#                             target and nothing else (see docs/QUICKSTART.md, section B)
+#   regis_frame_skip          register every Nth frame (1 = every frame)
+#   regis_*outlier*           statistical outlier removal: neighbours, std ratio
+#   regis_thres_angle / dist  jump rejection: if the motion differs from the previous
+#                             frame's by more than this [deg] / [m], the previous motion
+#                             is repeated instead
+#   R_H2Chaser                rotation optical -> chaser frame, 3x3 row-major
+
+dense_front_end:
+  ros__parameters:
+    regis_camera_mount_flipped: false    # true = camera upside down (180 deg about the optical axis)
+    regis_bbox_min: [-0.8, -0.35, 0.1]
+    regis_bbox_max: [0.8, 0.35, 2.0]
+    regis_voxel_size: 0.007              # KISS-Matcher voxel [m]; domain:=sim forces 0.01
+    regis_frame_skip: 1
+    regis_enable_outlier_rejection: true
+    regis_outlier_nb_neighbors: 60
+    regis_outlier_std_dev: 1.4
+    regis_thres_angle: 15.0
+    regis_thres_dist: 50.0               # 50 m: translation jumps effectively never rejected
+    regis_KISS_use_voxel_sampling: false # domain:=sim forces true
+    regis_KISS_num_max_corr: 15000
+    regis_KISS_normal_r_gain: 4.0        # normal radius = voxel * gain
+    regis_KISS_fpfh_r_gain: 5.5          # FPFH radius = voxel * gain
+    regis_KISS_robin_noise_bound_gain: 4.5
+    regis_KISS_solver_noise_bound_gain: 3.0
+    R_H2Chaser: [0., 0., 1., 1., 0., 0., 0., 1., 0.]   # FRD-style axes, see docs/KNOWN_ISSUES.md
+    publish_debug: false
+
+camera_oak:
+  ros__parameters:
+    mono_resolution: "720p"                   # 400p | 720p | 800p
+    num_shaves: 2                             # on-device compute units for the feature tracker
+    feat_num_target: 512                      # features to keep tracked
+    feat_cell_grid: 4                         # image split into a 4x4 grid, features spread over the cells
+    feat_threshold: 10000                     # corner detector start threshold
+    feat_depth_patch_radius: 2                # feature depth = median of a (2r+1)^2 pixel patch
+    ir_dot_intensity: 1.0                     # IR dot projector 0.0 (off) .. 1.0
+    ir_flood_intensity: 0.0                   # IR flood light 0.0 (off) .. 1.0
+    stereo_preset: HIGH_ACCURACY              # DEFAULT | HIGH_ACCURACY | HIGH_DENSITY | HIGH_DETAIL | ROBOTICS
+    stereo_median: "7x7"                      # 7x7 | 5x5 | 3x3 | off (median smooths fine detail)
+    publish_raw_image: false                  # raw images for offline re-processing (~80 MB/s together)
+    publish_raw_depth: false
+    dense_pixel_stride: 2                     # dense cloud uses every 2nd pixel in u and v
+    dense_min_depth: 0.1                      # [m]
+    dense_max_depth: 3.0                      # [m]
+    regis_bbox_min: [-1.8, -0.65, 0.1]       # optical frame, crop for both published clouds
+    regis_bbox_max: [1.8, 0.65, 4.0]
+    regis_voxel_size: 0.0                     # 0 = no downsampling
+    regis_enable_outlier_rejection: false
+    regis_outlier_nb_neighbors: 60
+    regis_outlier_std_dev: 1.4
+
+camera_femto_bolt:                            # camera:=bolt; same outputs as camera_oak
+  ros__parameters:
+    serial: ""                                # "" = first Orbbec device
+    depth_mode: nfov_unbinned                 # nfov_unbinned 640x576 | nfov_binned 320x288 | wfov_binned 512x512 | wfov_unbinned 1024x1024 (15 fps)
+    fps: 30
+    stamp_source: device                      # device (camera clock, like camera_oak) | host (ROS time)
+    undistort_alpha: 0.0                      # 0 = valid pixels only, 1 = keep full FOV
+    ir_mono8_max: 1500.0                      # IR amplitude shown as white (255) to the tracker; fixed gain
+    edge_rel: 0.03                            # flying-pixel filter: drop if a neighbour jumps > 3 % of depth; 0 = off
+    sdk_filters: [""]                         # Orbbec SDK depth filters by name, off by default
+    feat_n_cells_x: 4                         # feature tracker: same names as sparse_front_end_sim
+    feat_n_cells_y: 4
+    feat_target_total: 512                    # = camera_oak feat_num_target
+    feat_quality_level: 0.15
+    feat_min_dist_sq: 50.0
+    feat_lk_win_size: 21
+    feat_lk_levels: 3
+    feat_fb_error_thresh: 0.1
+    feat_max_track_age: 60
+    feat_depth_patch_radius: 2
+    publish_raw_image: false
+    publish_raw_depth: false
+    dense_pixel_stride: 2
+    dense_min_depth: 0.1
+    dense_max_depth: 3.0
+    regis_bbox_min: [-1.8, -0.65, 0.1]       # optical frame, crop for both clouds (as camera_oak)
+    regis_bbox_max: [1.8, 0.65, 4.0]
+    regis_voxel_size: 0.0
+    regis_enable_outlier_rejection: false
+    regis_outlier_nb_neighbors: 60
+    regis_outlier_std_dev: 1.4
+    stats_every: 300                          # log host processing time every 300 frames (~10 s); 0 = off
+
+sparse_front_end:
+  ros__parameters:
+    source: bag_feature                       # bag_feature = /features (live or bag) | bag_raw = re-lift from a raw bag
+    feature_topic: /features
+    R_H2Chaser: [0., 0., 1., 1., 0., 0., 0., 1., 0.]   # FRD-style axes, see docs/KNOWN_ISSUES.md
+    feat_depth_patch_radius: 2                # bag_raw only
+    regis_bbox_min: [-0.8, -0.35, 0.1]
+    regis_bbox_max: [0.8, 0.35, 2.4]
+    regis_voxel_size: 0.0025                  # only sets the TEASER++ noise bound: 0.0025 * 5.0 = 0.0125 m
+    regis_frame_skip: 1
+    regis_enable_outlier_rejection: true
+    regis_outlier_nb_neighbors: 20
+    regis_outlier_std_dev: 0.5
+    regis_thres_angle: 15.0
+    regis_thres_dist: 50.0                    # 50 m: translation jumps effectively never rejected
+    regis_min_inliers: 5                      # fewer TEASER++ inliers -> repeat the previous motion
+    regis_TEASER_noise_bound_gain: 5.0
+    regis_TEASER_max_corr: 300                # max feature pairs passed to TEASER++
+    regis_TEASER_timeout_sec: 15.0            # give up on a frame after this long
+    publish_debug: false
+
+sparse_front_end_sim:
+  ros__parameters:
+    rgb_topic: /rgbd_cam/rgbd/image
+    depth_topic: /rgbd_cam/rgbd/depth_image
+    camera_info_topic: /rgbd_cam/rgbd/camera_info
+    fx: 343.159                               # fallback intrinsics [px]; camera_info overrides them
+    fy: 343.159
+    cx: 319.5
+    cy: 179.5
+    img_w: 640
+    img_h: 360
+    depth_min_m: 0.1
+    depth_max_m: 8.0
+    bbox_min: [-0.8, -0.35, 0.1]              # optical frame [m]
+    bbox_max: [0.8, 0.45, 4.0]
+    feat_n_cells_x: 4                         # feature tracker grid (features spread over the cells)
+    feat_n_cells_y: 4
+    feat_target_total: 512                    # features to keep tracked
+    feat_quality_level: 0.15                  # OpenCV goodFeaturesToTrack qualityLevel
+    feat_min_dist_sq: 50.0                    # min squared distance between features [px^2] (~7 px)
+    feat_lk_win_size: 21                      # optical flow window [px]
+    feat_lk_levels: 3                         # optical flow pyramid levels
+    feat_fb_error_thresh: 0.1                 # max forward-backward tracking error [px]
+    feat_max_track_age: 60                    # drop a feature after this many frames
+    depth_patch_radius: 2
+    teaser_noise_bound: 0.005                 # [m]
+    teaser_max_corr: 300
+    teaser_min_inliers: 5                     # fewer inliers -> repeat the previous motion
+    teaser_timeout_sec: 5.0
+    jump_angle_thresh_deg: 15.0               # jump rejection, as regis_thres_angle / dist above
+    jump_dist_thresh_m: 0.5
+    outlier_rejection: false
+    outlier_nb_neighbors: 20
+    outlier_std_ratio: 0.5
+    regis_frame_skip: 1
+    sync_slop_sec: 0.05                       # max time difference when pairing RGB and depth
+    R_H2Chaser: [0., 0., 1., 1., 0., 0., 0., 1., 0.]   # FRD-style axes, same as the other front ends
+    publish_debug: false
+
+range_bearing:
+  ros__parameters:
+    point_cloud_topic: /camera/filtered_points
+    camera_offset_xyz: [0.0, 0.0, 0.0]        # camera position on the chaser [m], body frame; not measured yet
+    min_points: 10                            # skip frames with fewer points in the box
+    target_half_extent: 0.25                  # visible surface -> target centre, along the view direction [m]
+    bbox_min: [-0.4, -0.35, 0.1]              # optical frame (hw); sim reorders to Gazebo axes
+    bbox_max: [0.4, 0.35, 2.4]
+    filter_zero_points: true                  # drop (0, 0, 0) points (invalid depth)
+    R_cam_to_body: [0., 0., 1., -1., 0., 0., 0., -1., 0.]   # hw: optical -> chaser FLU, row-major
+
+# ── Back end ─────────────────────────────────────────────────
+# Readiness (/estimation/ready), same logic in gtsam and ekf: ready once the
+# largest omega standard deviation stays below ready_sigma_thresh for
+# ready_hold_sec, omega changes by less than ready_omega_delta in that time,
+# and at least ready_min_elapsed_sec have passed since tracking started.
+# ready_timeout_sec only logs an error if that never happens.
+gtsam_back_end:
+  ros__parameters:
+    pose_topic: /estimation/target_pose_rel
+    target_pos_abs_topic: /estimation/target_position_abs
+    publish_ready: true
+    smoother_lag: 1.0                         # fixed-lag smoother window [s]
+    relinearize_threshold: 0.01
+    abs_pos_stale_sec: 0.2                    # older target_position_abs -> use the chained registration instead
+    odometry_sigmas: [0.022, 0.022, 0.022, 0.1, 0.1, 0.1]   # registration factor: rot [rad] x3, trans [m] x3
+    kinematic_sigmas: [0.05, 0.05, 0.05, 0.5, 0.5, 0.5]     # pose-vs-omega factor: rot x3, trans x3
+    euler_sigma: 0.01                         # omega change per step [rad/s]
+    euler_equal_inertia: false                # true = equal inertia (constant omega), as in the thesis runs
+    prior_pose_sigma: 0.001
+    prior_omega_sigma: 0.05
+    ready_sigma_thresh: 2.01                  # [rad/s]; very loose (as is ready_omega_delta), so here
+    ready_hold_sec: 5.0                       #   readiness mostly comes down to the two time limits
+    ready_omega_delta: 2.01                   # [rad/s]
+    ready_min_elapsed_sec: 10.0
+    ready_timeout_sec: 120.0
+
+ekf_back_end:
+  ros__parameters:
+    pose_topic: /estimation/target_pose_rel
+    target_pos_abs_topic: /estimation/target_position_abs
+    publish_ready: true
+    fixed_omega_variance: 0.0001              # only used if the filter covariance becomes invalid
+    abs_pos_stale_sec: 0.2
+    ready_sigma_thresh: 0.01                  # [rad/s]
+    ready_hold_sec: 5.0
+    ready_omega_delta: 0.01                   # [rad/s]
+    ready_min_elapsed_sec: 10.0
+    ready_timeout_sec: 120.0
+    # Filter noise (Q, R, initial P) is set in TumblingEKF (ekf_back_end.py)
+
+rodrigues_back_end:
+  ros__parameters:
+    pose_topic: /estimation/target_pose_rel
+    omega_topic: /estimation/omega_rodrigues
+    fixed_variance: 0.0001                    # covariance reported with every omega [rad^2/s^2]
+
+# ── Tools ────────────────────────────────────────────────────
+tf_broadcaster:
+  ros__parameters:
+    namespaces: ["crackle", "pop"]            # launch files set [chaser] (robot) / [target] (station)
+    map_frame: map
+
+eval_node:
+  ros__parameters:
+    eval_window: 10.0                         # one CSV row per method every this many seconds
+    eval_time_total: 0.0                      # stop after this many seconds; <= 0: run until Ctrl+C
+    methods: ["gtsam", "rodrigues"]
+    primary_backend: gtsam                    # the backend on the generic /estimation/* topics
+    gt_namespace: pop                         # target namespace (ground truth = its /odom_enu)
+    log_dir: "~/eval_logs"
+    run_name: ""                              # extra text for the file name
+    enable_logging: false                     # write CSV + chart
+    target_omega: -0.3                        # true spin rate, signed like the estimate (FRD); sim target spins at -0.3
+    omega_axis: z                             # estimate component compared: z (front view) | x (above view)
+    domain: sim                               # experiment tags, written to every CSV row:
+    ofat_variable: ""                         #   see docs/EXPERIMENTS.md
+    ofat_value: 0.0
+    label: baseline
+    trial: 0
+
+# ── Mission (optional) ───────────────────────────────────────
+trajectory_publisher_chaser:
+  ros__parameters:
+    chaser_init_position: [0.5, 0.0, 0.0]     # phase 1 start pose, map (ENU) [m]
+    chaser_init_yaw: 0.0
+    chaser_ready_pos_tolerance: 0.1           # "arrived" = within 0.1 m and below 0.05 m/s
+    chaser_ready_vel_tolerance: 0.05
+    chaser_ready_hold_sec: 5.0                #   for this long
+    omega_topic: /estimation/omega
+    standoff_d_start: 1.0                     # phase 3: first follow the target at this distance [m]
+    standoff_d_min: 0.8                       # ... then close in to this distance [m]
+    target_omega_phase4: 0.0                  # MUST match trajectory_publisher_target
+    rate_ramp_duration_sec: 20.0              # phase 4: ramp the tracked spin rate over this time
+    port_wait_tolerance: 0.2                  # phase 3: start following once the standoff point is this close [m]
+    port_wait_timeout_sec: 120.0              # warn if it never comes this close
+    use_2d_only: true                         # treat the spin as yaw only (vertical axis)
+    approach_duration_sec: 60.0               # phase 3: time to close from d_start to d_min
+    sync_hold_duration_sec: 30.0              # phase 3: time at d_start before closing in
+    stable_confirm_duration_sec: 15.0         # unused
+    setpoint_hz: 5.0
+
+trajectory_publisher_target:
+  ros__parameters:
+    target_init_position: [1.5, 0.0, 0.0]     # phase 1 start pose, map (ENU) [m]
+    target_init_yaw: 0.0
+    target_ready_pos_tolerance: 0.1
+    target_ready_vel_tolerance: 0.35
+    target_ready_hold_sec: 5.0
+    target_pre_rotation_hold_sec: 5.0         # hold still this long before starting to spin
+    target_spin_axis: [0.0, 0.0, 1.0]
+    target_omega_set: 0.3                     # spin rate; mission_launch.py sets it from control_omega
+    target_omega_phase4: 0.0                  # phase 4 (detumble) spin rate
+    setpoint_hz: 5.0
+
+ui_command_center:
+  ros__parameters:
+    target_omega_set: 0.3                     # display only

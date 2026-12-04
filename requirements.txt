@@ -1,0 +1,21 @@
+# Robot (tracking stack). Installed by scripts/install_deps.sh.
+# Pinned to the versions the thesis ran with. numpy must stay < 2:
+# ROS 2 Humble's own Python packages are built against numpy 1.x.
+# Built from source, NOT here -> scripts/install_deps.sh:
+#   teaserpp_python   (sparse front ends)
+#   kiss_matcher      (frontend:=dense)
+numpy==1.26.4
+scipy==1.15.3
+# aarch64 (ARM robot computer): PyPI has no open3d 0.19 or gtsam 4.2 wheels
+# for it, so those use the nearest versions that do have ARM wheels.
+open3d==0.19.0; platform_machine != "aarch64"
+open3d==0.18.0; platform_machine == "aarch64"
+gtsam==4.2; platform_machine != "aarch64"     # gtsam back end (+ gtsam_unstable)
+gtsam==4.3a1; platform_machine == "aarch64"   # smoother moved into gtsam itself
+depthai==2.32.0.0   # camera_oak (hw only)
+pyorbbecsdk2==2.1.2 # camera_femto_bolt (hw only, camera:=bolt)
+PyYAML==6.0.3       # launch files
+
+# Only needed for some choices:
+casadi==3.7.2              # backend:=ekf
+opencv-python==4.11.0.86   # sparse_front_end_sim, camera_femto_bolt; >= 4.12 requires numpy 2

@@ -1,0 +1,216 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<!--
+  Station PlotJuggler layout (station_launch.py viz:=true).
+
+  All spin curves are z-UP (ROS / ENU convention, + = counter-clockwise seen from above):
+    setpoint   /pop/px4_mpc/setpoint_pose  commanded rate (trajectory_publisher_target)
+    gt         /pop/odom_enu               pop's own measured rate (PX4)
+    *_zup      custom series = -(/estimation/.../angular/z): the estimates are
+               FRD-signed (z down), flipped here for display only.
+  Times are receive times (use_header_stamp false): camera-stamped estimates use the
+  camera's device clock, odom_enu uses ROS time, so header stamps would not line up.
+
+  Tabs: Spin (main) | Position | Health
+-->
+<root>
+ <tabbed_widget name="Main Window" parent="main_window">
+  <Tab containers="1" tab_name="Spin">
+   <Container>
+    <DockSplitter orientation="-" sizes="0.45;0.2;0.2;0.15" count="4">
+     <DockArea name="omega z [rad/s], z-up">
+      <plot line_width="1.5" flip_x="false" flip_y="false" mode="TimeSeries">
+       <range bottom="-0.5" top="0.5" left="0.0" right="60.0"/>
+       <limitY/>
+       <curve name="/pop/px4_mpc/setpoint_pose/twist/twist/angular/z" color="#7f7f7f"/>
+       <curve name="/pop/odom_enu/twist/twist/angular/z" color="#1f77b4"/>
+       <curve name="omega_z_gtsam_zup" color="#ff7f0e"/>
+       <curve name="omega_z_ekf_zup" color="#2ca02c"/>
+       <curve name="omega_z_rodrigues_zup" color="#d62728"/>
+      </plot>
+     </DockArea>
+     <DockArea name="omega z error: estimate - gt [rad/s]">
+      <plot line_width="1.0" flip_x="false" flip_y="false" mode="TimeSeries">
+       <range bottom="-0.1" top="0.1" left="0.0" right="60.0"/>
+       <limitY/>
+       <curve name="omega_z_err_gtsam" color="#ff7f0e"/>
+       <curve name="omega_z_err_ekf" color="#2ca02c"/>
+      </plot>
+     </DockArea>
+     <DockArea name="pop yaw (gt) [deg]">
+      <plot line_width="1.0" flip_x="false" flip_y="false" mode="TimeSeries">
+       <range bottom="-180" top="180" left="0.0" right="60.0"/>
+       <limitY min="-180" max="180"/>
+       <curve name="pop_yaw_deg" color="#1f77b4"/>
+      </plot>
+     </DockArea>
+     <DockArea name="ready (omega converged)">
+      <plot line_width="1.5" flip_x="false" flip_y="false" mode="TimeSeries">
+       <range bottom="-0.1" top="1.1" left="0.0" right="60.0"/>
+       <limitY min="-0.1" max="1.1"/>
+       <curve name="/estimation/ready/data" color="#9467bd"/>
+       <curve name="/estimation/ekf/ready/data" color="#2ca02c"/>
+      </plot>
+     </DockArea>
+    </DockSplitter>
+   </Container>
+  </Tab>
+  <Tab containers="1" tab_name="Position">
+   <Container>
+    <DockSplitter orientation="-" sizes="0.35;0.35;0.3" count="3">
+     <DockArea name="x [m], map ENU">
+      <plot line_width="1.0" flip_x="false" flip_y="false" mode="TimeSeries">
+       <range bottom="0.0" top="3.0" left="0.0" right="60.0"/>
+       <limitY/>
+       <curve name="/pop/odom_enu/pose/pose/position/x" color="#1f77b4"/>
+       <curve name="/estimation/target_position_abs/point/x" color="#ff7f0e"/>
+      </plot>
+     </DockArea>
+     <DockArea name="y [m], map ENU">
+      <plot line_width="1.0" flip_x="false" flip_y="false" mode="TimeSeries">
+       <range bottom="-1.5" top="1.5" left="0.0" right="60.0"/>
+       <limitY/>
+       <curve name="/pop/odom_enu/pose/pose/position/y" color="#1f77b4"/>
+       <curve name="/estimation/target_position_abs/point/y" color="#ff7f0e"/>
+      </plot>
+     </DockArea>
+     <DockArea name="xy error: estimate - gt [m]">
+      <plot line_width="1.0" flip_x="false" flip_y="false" mode="TimeSeries">
+       <range bottom="-0.2" top="0.2" left="0.0" right="60.0"/>
+       <limitY/>
+       <curve name="pos_err_x" color="#d62728"/>
+       <curve name="pos_err_y" color="#9467bd"/>
+      </plot>
+     </DockArea>
+    </DockSplitter>
+   </Container>
+  </Tab>
+  <Tab containers="1" tab_name="Health">
+   <Container>
+    <DockSplitter orientation="-" sizes="0.34;0.33;0.33" count="3">
+     <DockArea name="back-end compute time [s]">
+      <plot line_width="1.0" flip_x="false" flip_y="false" mode="TimeSeries">
+       <range bottom="0.0" top="0.1" left="0.0" right="60.0"/>
+       <limitY/>
+       <curve name="/estimation/compute_time/data" color="#ff7f0e"/>
+       <curve name="/estimation/ekf/compute_time/data" color="#2ca02c"/>
+      </plot>
+     </DockArea>
+     <DockArea name="range to target [m]">
+      <plot line_width="1.0" flip_x="false" flip_y="false" mode="TimeSeries">
+       <range bottom="0.0" top="3.0" left="0.0" right="60.0"/>
+       <limitY/>
+       <curve name="/estimation/range_bearing/vector/x" color="#1f77b4"/>
+      </plot>
+     </DockArea>
+     <DockArea name="bearing / elevation [rad]">
+      <plot line_width="1.0" flip_x="false" flip_y="false" mode="TimeSeries">
+       <range bottom="-0.7" top="0.7" left="0.0" right="60.0"/>
+       <limitY/>
+       <curve name="/estimation/range_bearing/vector/y" color="#d62728"/>
+       <curve name="/estimation/range_bearing/vector/z" color="#9467bd"/>
+      </plot>
+     </DockArea>
+    </DockSplitter>
+   </Container>
+  </Tab>
+  <currentTabIndex index="0"/>
+ </tabbed_widget>
+ <use_relative_time_offset enabled="1"/>
+ <!-- - - - - - - - - - - - - - - -->
+ <!-- - - - - - - - - - - - - - - -->
+ <Plugins>
+  <plugin ID="DataLoad CSV">
+   <parameters time_axis="" delimiter="0"/>
+  </plugin>
+  <plugin ID="DataLoad MCAP"/>
+  <plugin ID="DataLoad ROS2 bags">
+   <use_header_stamp value="false"/>
+   <discard_large_arrays value="true"/>
+   <max_array_size value="100"/>
+   <boolean_strings_to_number value="true"/>
+   <remove_suffix_from_strings value="true"/>
+   <selected_topics value=""/>
+  </plugin>
+  <plugin ID="DataLoad ULog"/>
+  <plugin ID="ROS2 Topic Subscriber">
+   <use_header_stamp value="false"/>
+   <discard_large_arrays value="true"/>
+   <max_array_size value="100"/>
+   <boolean_strings_to_number value="true"/>
+   <remove_suffix_from_strings value="true"/>
+   <selected_topics value="/estimation/omega;/estimation/omega_rodrigues;/estimation/ekf/omega;/estimation/ready;/estimation/ekf/ready;/estimation/compute_time;/estimation/ekf/compute_time;/estimation/range_bearing;/estimation/target_position_abs;/pop/odom_enu;/pop/px4_mpc/setpoint_pose"/>
+  </plugin>
+  <plugin ID="UDP Server"/>
+  <plugin ID="WebSocket Server"/>
+  <plugin ID="ZMQ Subscriber"/>
+  <plugin ID="Fast Fourier Transform"/>
+  <plugin ID="Quaternion to RPY"/>
+  <plugin ID="CSV Exporter"/>
+  <plugin ID="ROS2 Topic Re-Publisher"/>
+ </Plugins>
+ <!-- - - - - - - - - - - - - - - -->
+ <previouslyLoaded_Datafiles/>
+ <previouslyLoaded_Streamer name="ROS2 Topic Subscriber"/>
+ <!-- - - - - - - - - - - - - - - -->
+ <customMathEquations>
+  <snippet name="omega_z_gtsam_zup">
+   <global></global>
+   <function>return -value</function>
+   <linked_source>/estimation/omega/twist/twist/angular/z</linked_source>
+  </snippet>
+  <snippet name="omega_z_ekf_zup">
+   <global></global>
+   <function>return -value</function>
+   <linked_source>/estimation/ekf/omega/twist/twist/angular/z</linked_source>
+  </snippet>
+  <snippet name="omega_z_rodrigues_zup">
+   <global></global>
+   <function>return -value</function>
+   <linked_source>/estimation/omega_rodrigues/twist/twist/angular/z</linked_source>
+  </snippet>
+  <snippet name="omega_z_err_gtsam">
+   <global></global>
+   <function>return -value - v1</function>
+   <linked_source>/estimation/omega/twist/twist/angular/z</linked_source>
+   <additional_sources>
+    <v1>/pop/odom_enu/twist/twist/angular/z</v1>
+   </additional_sources>
+  </snippet>
+  <snippet name="omega_z_err_ekf">
+   <global></global>
+   <function>return -value - v1</function>
+   <linked_source>/estimation/ekf/omega/twist/twist/angular/z</linked_source>
+   <additional_sources>
+    <v1>/pop/odom_enu/twist/twist/angular/z</v1>
+   </additional_sources>
+  </snippet>
+  <snippet name="pop_yaw_deg">
+   <global></global>
+   <function>return math.deg(math.atan(2*(v3*value + v1*v2), 1 - 2*(v2*v2 + value*value)))</function>
+   <linked_source>/pop/odom_enu/pose/pose/orientation/z</linked_source>
+   <additional_sources>
+    <v1>/pop/odom_enu/pose/pose/orientation/x</v1>
+    <v2>/pop/odom_enu/pose/pose/orientation/y</v2>
+    <v3>/pop/odom_enu/pose/pose/orientation/w</v3>
+   </additional_sources>
+  </snippet>
+  <snippet name="pos_err_x">
+   <global></global>
+   <function>return value - v1</function>
+   <linked_source>/estimation/target_position_abs/point/x</linked_source>
+   <additional_sources>
+    <v1>/pop/odom_enu/pose/pose/position/x</v1>
+   </additional_sources>
+  </snippet>
+  <snippet name="pos_err_y">
+   <global></global>
+   <function>return value - v1</function>
+   <linked_source>/estimation/target_position_abs/point/y</linked_source>
+   <additional_sources>
+    <v1>/pop/odom_enu/pose/pose/position/y</v1>
+   </additional_sources>
+  </snippet>
+ </customMathEquations>
+ <snippets/>
+ <!-- - - - - - - - - - - - - - - -->
+</root>

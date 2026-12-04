@@ -1,0 +1,280 @@
+Panels:
+  - Class: rviz_common/Displays
+    Help Height: 0
+    Name: Displays
+    Property Tree Widget:
+      Expanded: ~
+      Splitter Ratio: 0.5
+    Tree Height: 700
+  - Class: rviz_common/Selection
+    Name: Selection
+  - Class: rviz_common/Tool Properties
+    Expanded: ~
+    Name: Tool Properties
+    Splitter Ratio: 0.5886790156364441
+  - Class: rviz_common/Views
+    Expanded: ~
+    Name: Views
+    Splitter Ratio: 0.5
+  - Class: rviz_common/Time
+    Experimental: false
+    Name: Time
+    SyncMode: 0
+    SyncSource: ""
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Class: rviz_default_plugins/Grid
+      Name: Grid
+      Enabled: true
+      Cell Size: 1
+      Color: 160; 160; 164
+      Plane: XY
+      Reference Frame: map
+
+    - Class: rviz_default_plugins/TF
+      Name: TF
+      Enabled: true
+      Show Names: true
+      Show Axes: true
+      Show Arrows: false
+      Marker Scale: 0.3
+
+    # ── Actual live robot poses (from tf_broadcaster_node.py's real
+    # PX4 telemetry) — distinct from the commanded setpoint Odometry
+    # arrows below. Requires main_regis_launch.py's static transforms to
+    # be updated to the same {namespace}/base_link prefix to also see the
+    # camera/point-cloud frames positioned correctly under these.
+    - Class: rviz_default_plugins/Axes
+      Name: Chaser Actual Pose
+      Enabled: true
+      Reference Frame: crackle/base_link
+      Length: 0.4
+      Radius: 0.03
+
+    - Class: rviz_default_plugins/Axes
+      Name: Target Actual Pose
+      Enabled: true
+      Reference Frame: pop/base_link
+      Length: 0.4
+      Radius: 0.03
+
+    # ── Commanded setpoints (nav_msgs/Odometry, from unified_trajectory_publisher.py) ──
+    - Class: rviz_default_plugins/Odometry
+      Name: Chaser Setpoint
+      Enabled: true
+      Topic:
+        Value: /crackle/px4_mpc/setpoint_pose
+        Depth: 5
+        Durability Policy: Volatile
+        Reliability Policy: Reliable
+      Position Tolerance: 0.05
+      Angle Tolerance: 0.05
+      Keep: 1
+      Covariance:
+        Value: false   # setpoints carry no covariance ("Negative eigenvalue" warnings)
+      Shape:
+        Value: Arrow
+        Color: 0; 255; 0
+        Alpha: 1.0
+        Shaft Length: 0.3
+        Shaft Radius: 0.03
+        Head Length: 0.1
+        Head Radius: 0.06
+
+    - Class: rviz_default_plugins/Odometry
+      Name: Target Setpoint
+      Enabled: true
+      Topic:
+        Value: /pop/px4_mpc/setpoint_pose
+        Depth: 5
+        Durability Policy: Volatile
+        Reliability Policy: Reliable
+      Position Tolerance: 0.05
+      Angle Tolerance: 0.05
+      Keep: 1
+      Covariance:
+        Value: false   # setpoints carry no covariance ("Negative eigenvalue" warnings)
+      Shape:
+        Value: Arrow
+        Color: 255; 85; 255
+        Alpha: 1.0
+        Shaft Length: 0.3
+        Shaft Radius: 0.03
+        Head Length: 0.1
+        Head Radius: 0.06
+
+    # ── MPC predicted trajectory (nav_msgs/Path, from mpc_spacecraft.py's x_pred) ──
+    - Class: rviz_default_plugins/Path
+      Name: Chaser Predicted Path
+      Enabled: true
+      Topic:
+        Value: /crackle/px4_mpc/predicted_path
+        Depth: 5
+        Durability Policy: Volatile
+        Reliability Policy: Reliable
+      Color: 0; 255; 0
+      Line Style: Lines
+      Line Width: 0.02
+      Alpha: 0.8
+      Buffer Length: 1
+
+    - Class: rviz_default_plugins/Path
+      Name: Target Predicted Path
+      Enabled: true
+      Topic:
+        Value: /pop/px4_mpc/predicted_path
+        Depth: 5
+        Durability Policy: Volatile
+        Reliability Policy: Reliable
+      Color: 255; 85; 255
+      Line Style: Lines
+      Line Width: 0.02
+      Alpha: 0.8
+      Buffer Length: 1
+
+    # ── Reference markers (visualization_msgs/Marker, from mpc_spacecraft.py) ──
+    - Class: rviz_default_plugins/Marker
+      Name: Chaser Reference
+      Enabled: true
+      Topic:
+        Value: /crackle/px4_mpc/reference
+        Depth: 5
+        Durability Policy: Volatile
+        Reliability Policy: Reliable
+
+    - Class: rviz_default_plugins/Marker
+      Name: Target Reference
+      Enabled: true
+      Topic:
+        Value: /pop/px4_mpc/reference
+        Depth: 5
+        Durability Policy: Volatile
+        Reliability Policy: Reliable
+
+    # ── Absolute target pose estimate (geometry_msgs/PoseStamped, from gtsam_node_offset.py) ──
+    - Class: rviz_default_plugins/Pose
+      Name: Target Pose (GTSAM abs)
+      Enabled: true
+      Topic:
+        Value: /estimation/target_pose_abs
+        Depth: 5
+        Durability Policy: Volatile
+        Reliability Policy: Best Effort   # back end publishes with sensor-data QoS
+      Shape: Axes
+      Axes Length: 0.3
+      Axes Radius: 0.02
+
+    # ── Drift-free target position (geometry_msgs/PointStamped, from range_bearing_node.py) ──
+    # NOTE: if your RViz2 build doesn't ship the PointStamped display plugin,
+    # this entry will simply fail to load — safe to delete, doesn't affect
+    # anything else in this file.
+    - Class: rviz_default_plugins/PointStamped
+      Name: Target Position (range-bearing)
+      Enabled: true
+      Topic:
+        Value: /estimation/target_position_abs
+        Depth: 5
+        Durability Policy: Volatile
+        Reliability Policy: Reliable
+      Color: 255; 255; 0
+      Radius: 0.05
+
+    # ── Raw / debug point clouds ──
+    - Class: rviz_default_plugins/PointCloud2
+      Name: Raw Point Cloud
+      Enabled: false
+      Topic:
+        Value: /camera/filtered_points
+        Depth: 5
+        Durability Policy: Volatile
+        Reliability Policy: Best Effort
+      Style: Points
+      Size (Pixels): 2
+      Color Transformer: AxisColor
+
+    - Class: rviz_default_plugins/PointCloud2
+      Name: Keyframe Cloud
+      Enabled: false
+      Topic:
+        Value: /estimation/debug/keyframe_pcd
+        Depth: 5
+        Durability Policy: Volatile
+        Reliability Policy: Reliable
+      Style: Points
+      Size (Pixels): 2
+      Color Transformer: Intensity
+
+    - Class: rviz_default_plugins/PointCloud2
+      Name: Matched Features (blue)
+      Enabled: true
+      Topic:
+        Value: /estimation/debug/matched_features
+        Depth: 5
+        Durability Policy: Volatile
+        Reliability Policy: Reliable
+      Style: Points
+      Size (Pixels): 3
+      Color Transformer: FlatColor
+      Color: 0; 0; 255
+
+    - Class: rviz_default_plugins/PointCloud2
+      Name: Aligned Keyframe (red)
+      Enabled: true
+      Topic:
+        Value: /estimation/debug/aligned_keyframe
+        Depth: 5
+        Durability Policy: Volatile
+        Reliability Policy: Reliable
+      Style: Points
+      Size (Pixels): 3
+      Color Transformer: FlatColor
+      Color: 255; 0; 0
+
+    - Class: rviz_default_plugins/PointCloud2
+      Name: Inliers (yellow)
+      Enabled: true
+      Topic:
+        Value: /estimation/debug/inliers_points
+        Depth: 5
+        Durability Policy: Volatile
+        Reliability Policy: Reliable
+      Style: Points
+      Size (Pixels): 4
+      Color Transformer: FlatColor
+      Color: 255; 255; 0
+
+  Enabled: true
+  Global Options:
+    Background Color: 48; 48; 48
+    Fixed Frame: map
+    Frame Rate: 30
+  Name: root
+  Tools:
+    - Class: rviz_default_plugins/Interact
+      Hide Inactive Objects: true
+    - Class: rviz_default_plugins/MoveCamera
+    - Class: rviz_default_plugins/Select
+    - Class: rviz_default_plugins/FocusCamera
+    - Class: rviz_default_plugins/Measure
+  Value: true
+  Views:
+    Current:
+      Class: rviz_default_plugins/Orbit
+      Name: Current View
+      Target Frame: map
+      Distance: 6
+      Focal Point:
+        X: 0
+        Y: 0
+        Z: 0
+      Yaw: 0.785
+      Pitch: 0.6
+    Saved: ~
+Window Geometry:
+  Displays:
+    collapsed: false
+  Height: 900
+  Width: 1400
+  X: 60
+  Y: 60

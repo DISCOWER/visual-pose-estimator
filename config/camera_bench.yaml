@@ -1,0 +1,36 @@
+# Settings compared by camera_bench (ros2 run visual_pose_estimator camera_bench).
+# Each entry: a name + camera_oak parameters that differ from params.yaml
+# (camera_oak section). Empty params = the thesis baseline. Add your own.
+settings:
+  - name: baseline                 # thesis: HIGH_ACCURACY, median 7x7, IR dot 1.0, 720p
+    params: {}
+
+  # stereo preset
+  - name: preset_default
+    params: {stereo_preset: DEFAULT}
+  - name: preset_high_detail
+    params: {stereo_preset: HIGH_DETAIL}
+  - name: preset_high_density
+    params: {stereo_preset: HIGH_DENSITY}
+  - name: preset_robotics
+    params: {stereo_preset: ROBOTICS}
+
+  # median filter (applied after the preset)
+  - name: median_3x3
+    params: {stereo_median: "3x3"}
+  - name: median_off
+    params: {stereo_median: "off"}
+  - name: high_detail_median_off
+    params: {stereo_preset: HIGH_DETAIL, stereo_median: "off"}
+
+  # IR illumination
+  - name: ir_dot_0.5
+    params: {ir_dot_intensity: 0.5}
+  - name: ir_flood_on
+    params: {ir_flood_intensity: 1.0}
+
+  # resolution
+  - name: res_400p
+    params: {mono_resolution: "400p"}
+  - name: res_800p
+    params: {mono_resolution: "800p"}

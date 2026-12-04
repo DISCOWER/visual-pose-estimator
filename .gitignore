@@ -1,0 +1,22 @@
+# ROS workspace generated folders
+build/
+devel/
+install/
+log/
+
+# Python auto-generated files
+*.pyc
+*.pyo
+__pycache__/
+
+# OS generated files
+.DS_Store
+*~
+
+# Common IDE/Editor folders (Optional, but recommended)
+.vscode/
+.idea/
+*.swp
+
+*.egg-info/
+.venv/

@@ -1,0 +1,8 @@
+# Ground station / sim PC only (never needed on the robot).
+# Installed via apt by scripts/install_deps.sh --station:
+#   python3-pyqt5        ui_command_center
+#   python3-matplotlib   eval_node chart
+#   ros-humble-rviz2, ros-humble-plotjuggler-ros   (viz:=true)
+# --sim adds: gz-harmonic, ros-humble-ros-gzharmonic, micro-xrce-dds-agent (snap),
+#   PX4-Autopilot (px4_sitl_spacecraft) + the thesis assets in sim/px4/
+# Not scripted: px4_mpc (mission:=true), see docs/QUICKSTART.md, "px4_mpc (to move the robots)"
