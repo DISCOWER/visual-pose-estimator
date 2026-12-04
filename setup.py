@@ -21,7 +21,7 @@ setup(
     maintainer='mzprz',
     maintainer_email='53074741+mzprz@users.noreply.github.com',
     description='Visual target tracking for a chaser free-flyer (OAK-D / Femto Bolt + TEASER++/KISS-Matcher + GTSAM/EKF)',
-    license='Apache-2.0',
+    license='BSD-3-Clause',
     entry_points={
         'console_scripts': [
             # ── Front end (robot) ─────────────────────────────

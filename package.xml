@@ -10,7 +10,7 @@
     estimation.
   </description>
   <maintainer email="53074741+mzprz@users.noreply.github.com">mzprz</maintainer>
-  <license>Apache-2.0</license>
+  <license>BSD-3-Clause</license>
 
   <!-- Required on the robot (tracking stack) -->
   <exec_depend>rclpy</exec_depend>
