@@ -103,9 +103,11 @@ Install it yourself:
 
 - `px4_mpc` from [mzprz/px4-mpc](https://github.com/mzprz/px4-mpc), branch
   `dev-rotating_setpoint` (a fork of DISCOWER/px4-mpc with the MPC changes
-  the thesis needs), cloned into `<ws>/src` (or a workspace you source before
-  this package):
+  the thesis needs), cloned into `<ws>/src`:
   `git clone -b dev-rotating_setpoint https://github.com/mzprz/px4-mpc.git`.
+  **The thesis experiments use this fork, not upstream DISCOWER/px4-mpc.** If
+  `<px4_ws>` already has the upstream `px4_mpc` (e.g. the lab's), leave it there
+  and clone the fork into `~/ros2_ws`: sourced last, it overrides the upstream one.
   Its `CHANGELOG_THESIS.md` lists what differs from upstream and has a sample
   experiment (one robot rotating in place, the other orbiting it).
 - [acados](https://docs.acados.org/installation/) and its Python interface
@@ -466,7 +468,14 @@ ros2 topic pub -r 50 /crackle/fmu/out/vehicle_odometry px4_msgs/msg/VehicleOdome
 - [ ] Clocks synced (chrony), or record everything on one machine. Needed for evaluation and bag analysis across machines
 - [ ] Keep `publish_debug:=false` over Wi-Fi (the debug clouds are heavy); turn it on only briefly to check RViz
 
-**5. Tracking test** (target static, then spinning):
+**5. Tracking test** (target static, then spinning). Source first, on each computer
+and in each new terminal (the last workspace wins):
+```bash
+source /opt/ros/humble/setup.bash
+source ~/<px4_ws>/install/setup.bash
+source ~/ros2_ws/install/setup.bash
+```
+Then:
 ```bash
 ros2 launch visual_pose_estimator robot_launch.py domain:=hw frontend:=sparse backend:=gtsam params_file:=<your.yaml>   # chaser robot
 ros2 launch visual_pose_estimator station_launch.py ui:=true viz:=true params_file:=<your.yaml>                       # ground PC
@@ -498,6 +507,80 @@ Checks:
 
 The outputs other software should read (the "Tracking API") are listed in the
 README and in `docs/NODES.md`.
+
+### Run the whole pipeline (mission)
+
+The full thesis run: tracking on the chaser, the mission (trajectory publishers +
+MPC) on both robots, the UI on the ground PC. Start them in this order, each in a
+**new terminal**. Below, `~/<px4_ws>` is the workspace with `px4_msgs` (and
+`mpc_msgs`), `~/ros2_ws` the one with this package and `px4_mpc`.
+
+**px4_mpc version:** the thesis uses the fork
+[mzprz/px4-mpc](https://github.com/mzprz/px4-mpc) (branch `dev-rotating_setpoint`),
+not upstream DISCOWER/px4-mpc, see [px4_mpc](#px4_mpc-to-move-the-robots). With
+upstream, the MPC heads for the map origin until it gets its first setpoint; the
+fork holds the robot where it is.
+
+**Source first, on every computer.** Workspaces in this order, the last one wins:
+```bash
+source /opt/ros/humble/setup.bash
+source ~/<px4_ws>/install/setup.bash
+source ~/ros2_ws/install/setup.bash
+export ACADOS_SOURCE_DIR=$HOME/acados                          # robots only (px4_mpc)
+export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:$HOME/acados/lib       # robots only, after the sourcing
+```
+On the robots, check that the fork is the one used:
+`ros2 pkg prefix px4_mpc` must print `~/ros2_ws/install/px4_mpc`. If it prints
+another workspace, that workspace was built with `~/ros2_ws` sourced; rebuild it
+in a clean shell (only its own underlays sourced) and open a new terminal.
+
+**1) Chaser robot:** tracking (waits for the mission) + the chaser's mission part
+```bash
+ros2 launch visual_pose_estimator robot_launch.py domain:=hw frontend:=sparse backend:=gtsam \
+    autostart:=false params_file:=<your.yaml>
+ros2 launch visual_pose_estimator mission_launch.py run_target:=false params_file:=<your.yaml>   # 2nd terminal
+```
+
+**2) Ground PC:** UI, RViz, PlotJuggler (+ target ground truth)
+```bash
+ros2 launch visual_pose_estimator station_launch.py ui:=true viz:=true params_file:=<your.yaml>
+```
+
+**3) Target robot:** the target's mission part
+```bash
+ros2 launch visual_pose_estimator mission_launch.py run_chaser:=false params_file:=<your.yaml>
+```
+
+Then:
+- [ ] Wait until both MPCs have built their solver (first run only, takes a while)
+- [ ] In RViz, each MPC's predicted path starts at its robot (not at the map origin)
+- [ ] Switch both robots to Offboard, kill switch at hand: they hold where they are
+- [ ] Step through the phases in the UI: **1** INIT → **2** REGISTRATION (tracking on)
+      → **3** SYNC → **4** DETUMBLE, see [mission_launch.py](#mission_launchpy-and-bringup_launchpy).
+      Stop with phase 4 before phase 0
+
+To record, add `bag_record:=true` to the ground PC launch. Over Wi-Fi the camera
+topics (`/features`) can arrive at a fraction of their rate; to replay the
+estimation offline later, also record them on the chaser.
+
+**Camera image on the ground PC (optional, e.g. for a video).** The raw image
+(`/camera/image_rect`, ~28 MB/s at 720p) is large for Wi-Fi, so send it
+compressed (JPEG, roughly 10x smaller):
+1. In `<your.yaml>`, set `publish_raw_image: true` in the `camera_oak` section
+   (it is read once at start-up, so restart `robot_launch.py`).
+2. On the chaser, in a 3rd terminal (sourced like the others):
+   ```bash
+   sudo apt install -y ros-humble-compressed-image-transport       # once
+   ros2 run image_transport republish raw compressed --ros-args \
+       -r in:=/camera/image_rect -r out/compressed:=/camera/image_rect/compressed
+   ```
+3. On the ground PC: `ros2 topic hz /camera/image_rect/compressed`, and view it
+   with `ros2 run rqt_image_view rqt_image_view`. To record it, add
+   `/camera/image_rect/compressed` to `bag_topics` (or to a separate `ros2 bag record`).
+
+The image and its compression cost CPU on the chaser: check that `/features` still
+runs at the camera rate (`ros2 topic hz /features` on the chaser) with the image on.
+Don't open `/camera/image_rect` (raw) on the ground PC, it pulls the full stream over Wi-Fi.
 
 ---
 
